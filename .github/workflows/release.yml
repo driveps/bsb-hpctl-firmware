@@ -1,0 +1,84 @@
+# Every push to main that touches the firmware builds it, signs it and publishes a release.
+# Boards poll releases/latest/download/manifest.json every 6 h and install any new version
+# whose ECDSA signature matches the public key compiled into them (src/public_key.h).
+name: Release firmware
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  ARDUINO_CLI_VERSION: "1.2.2"
+  ESP32_CORE: "esp32:esp32@4.0.0"
+  ETHERNET_LIB: "Ethernet@2.0.2"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Free disk space (ESP32 core unpacks to ~9 GB)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+
+      - name: Install toolchain
+        run: |
+          T="$RUNNER_TEMP/arduino"; mkdir -p "$T"
+          curl -fsSL "https://github.com/arduino/arduino-cli/releases/download/v${ARDUINO_CLI_VERSION}/arduino-cli_${ARDUINO_CLI_VERSION}_Linux_64bit.tar.gz" | tar -xz -C "$T" arduino-cli
+          cat > "$T/arduino-cli.yaml" <<EOF
+          directories:
+            data: $T/data
+            downloads: $T/staging
+            user: $T/user
+          board_manager:
+            additional_urls:
+              - https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          network:
+            connection_timeout: 3600s
+          EOF
+          "$T/arduino-cli" --config-file "$T/arduino-cli.yaml" core update-index
+          "$T/arduino-cli" --config-file "$T/arduino-cli.yaml" core install "$ESP32_CORE"
+          "$T/arduino-cli" --config-file "$T/arduino-cli.yaml" lib install "$ETHERNET_LIB"
+          rm -rf "$T/staging"
+          pip install cryptography
+          echo "ARDUINO_CLI=$T/arduino-cli" >> "$GITHUB_ENV"
+          echo "ARDUINO_CLI_CONFIG=$T/arduino-cli.yaml" >> "$GITHUB_ENV"
+          echo "BIN_SIGNING=$(ls "$T"/data/packages/esp32/hardware/esp32/*/tools/bin_signing.py)" >> "$GITHUB_ENV"
+          echo "PYTHON=python" >> "$GITHUB_ENV"
+
+      - name: Version
+        id: v
+        run: echo "version=$(date -u +%Y.%m.%d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and sign
+        env:
+          HPCTL_SIGNING_KEY: ${{ secrets.HPCTL_SIGNING_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$HPCTL_SIGNING_KEY" > "$RUNNER_TEMP/signing.pem"
+          VERSION="${{ steps.v.outputs.version }}" SIGNING_KEY="$RUNNER_TEMP/signing.pem" scripts/build.sh
+          rm -f "$RUNNER_TEMP/signing.pem"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.version }}" \
+            build/out/hpctl.signed.bin build/out/hpctl.factory.bin build/out/manifest.json \
+            --title "${{ steps.v.outputs.version }}" \
+            --notes "$(git log -1 --format=%B)" --latest

@@ -1,0 +1,13 @@
+This repository builds on BSB-LAN (https://github.com/fredlcore/BSB-LAN) by Frederik
+Holst and contributors, which is licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International License.
+
+As a derivative work, the contents of this repository (the hpctl hook files in src/,
+the parameter table in defs/, scripts and workflows) and the firmware binaries
+published as releases are licensed under the same terms:
+
+  Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+  (CC BY-NC-SA 4.0) — https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+You may share and adapt this work for non-commercial purposes, with attribution,
+and must distribute your contributions under the same license.

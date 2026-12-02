@@ -1,0 +1,3 @@
+[submodule "vendor/BSB-LAN"]
+	path = vendor/BSB-LAN
+	url = https://github.com/fredlcore/BSB-LAN
