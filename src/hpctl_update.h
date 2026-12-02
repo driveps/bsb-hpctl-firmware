@@ -115,7 +115,8 @@ static void hpctl_install(const char *file) {
   ESP.restart();
 }
 
-static void hpctl_update_check() {
+// install=false: only refresh the latest version (HA "Check for update" button).
+static void hpctl_update_check(bool install = true) {
   String js;
   char base[200];
   snprintf(base, sizeof(base), HPCTL_UPDATE_BASE "manifest.json");
@@ -127,12 +128,24 @@ static void hpctl_update_check() {
     return;
   }
   hpctl_upd_note[0] = '\0';
-  if (strcmp(hpctl_latest, HPCTL_FW_VERSION) == 0 || hpctl_is_dev()) return;
+  if (!install || strcmp(hpctl_latest, HPCTL_FW_VERSION) == 0 || hpctl_is_dev()) return;
   hpctl_install(file);
 }
 
+// Set from MQTT (HA buttons), handled in the loop: never download inside the MQTT callback.
+static volatile uint8_t hpctl_upd_request = 0;   // 1 = check only, 2 = check and install
+
 static void hpctl_update_loop() {
   if (WiFi.status() != WL_CONNECTED) return;
+  if (hpctl_upd_request) {
+    bool install = hpctl_upd_request == 2;
+    hpctl_upd_request = 0;
+    hpctl_upd_checked = true;
+    hpctl_upd_last = millis();
+    hpctl_update_check(install);   // reboots on a successful install
+    hpctl_publish_update_state(false);
+    return;
+  }
   unsigned long now = millis();
   if (!hpctl_upd_checked ? now < HPCTL_UPDATE_FIRST_MS : now - hpctl_upd_last < HPCTL_UPDATE_EVERY_MS) return;
   hpctl_upd_checked = true;

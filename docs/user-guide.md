@@ -67,7 +67,7 @@ Within 2–3 minutes Home Assistant shows a new device **Heat pump**
 | Still nothing | Check the username/password in the board's MQTT settings match the `bsb-lan` user exactly. Check the Mosquitto add-on is running. |
 | Values say "unknown" or "---" | The board has WiFi but no connection to the heat pump. Check the two wires. |
 | I want to see or change another setting | Open the board's web page → **Heater functions**. Every setting has a number (e.g. *730 Summer/winter changeover*). Tell the number to the person who maintains the board; a new control appears in Home Assistant with the next update. |
-| Updates | Automatic. The board checks for new versions every 6 hours and installs them by itself (the **Firmware** entity shows the version). |
+| Updates | Automatic. The board checks for new versions every 6 hours and installs them by itself. To get one right away: on the **Heat pump** device press **Check for firmware update**, then **Install** on the **Firmware** entity. The board restarts in about a minute. |
 
 **Careful in the web page:** you can change heat pump settings there. If you are not
 sure what a setting does, leave it. Factory-level settings are locked.

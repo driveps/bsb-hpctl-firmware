@@ -27,6 +27,7 @@ def sub(text, pattern, repl, what):
 
 cfg = sk / "BSB_LAN_config.h"
 c = cfg.read_text()
+c = sub(c, r"^uint8_t network_type = \w+;", "uint8_t network_type = WLAN;", "network type")   # the NodeMCU has no Ethernet
 c = sub(c, r"^unsigned long log_interval = \d+;", "unsigned long log_interval = 60;", "log_interval")
 c = sub(c, r"^parameter log_parameters\[40\] = \{.*?\n\};",
         "parameter log_parameters[40] = {\n" + "".join(f"  {{{p}, -1}},\n" for p in LOG_PARAMS) + "};",

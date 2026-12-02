@@ -19,7 +19,9 @@ original web interface, plus a little code of ours in BSB-LAN's custom hook file
 1. Edit `src/hp_entities.h` (or anything under `src/`, `defs/`) and push to `main`.
 2. CI builds, signs and publishes a release `vYYYY.MM.DD.N`.
 3. Within 6 h every board running a release build installs it and reboots;
-   new entities show up in Home Assistant by themselves.
+   new entities show up in Home Assistant by themselves. To skip the wait, press
+   **Check for firmware update** on the device, then **Install** on the Firmware entity
+   (MQTT commands `<prefix>/hpctl/<mac>/check` and `/install`).
 
 Local builds (`scripts/build.sh`, version `dev`) never install updates; they only
 report the newest release in the HA "Firmware" update entity.
@@ -44,7 +46,7 @@ Every referenced parameter is read once a minute, independent of BSB-LAN's
 **Owners: follow the [setup guide](docs/user-guide.md).**
 
 First-boot defaults (set by `scripts/config_defaults.py`; boards with saved settings keep theirs):
-MQTT on with "only log parameters" and Home Assistant units, broker `homeassistant.local:1883`
+WiFi (falls back to the `BSB-LAN` access point), MQTT on with "only log parameters" and Home Assistant units, broker `homeassistant.local:1883`
 with empty login, the 40-parameter log list every 60 s, write access 1 (Standard).
 
 

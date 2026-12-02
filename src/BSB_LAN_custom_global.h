@@ -135,13 +135,35 @@ static void hpctl_announce() {
     MQTTPubSubClient->publish(topic, hpctl_buf, 1, true);
   }
   int n = snprintf(hpctl_buf, sizeof(hpctl_buf),
-    "{\"name\":\"Firmware\",\"state_topic\":\"hpctl/%s/update\",\"device_class\":\"firmware\",\"entity_category\":\"diagnostic\"}",
-    hpctl_macs);
+    "{\"name\":\"Firmware\",\"state_topic\":\"hpctl/%s/update\",\"command_topic\":\"%s/hpctl/%s/install\","
+    "\"payload_install\":\"install\",\"device_class\":\"firmware\",\"entity_category\":\"diagnostic\"}",
+    hpctl_macs, MQTTTopicPrefix, hpctl_macs);
   if (hpctl_append_common(n, "update", "firmware")) {
     snprintf(topic, sizeof(topic), "homeassistant/update/hp_%s/firmware/config", hpctl_macs);
     MQTTPubSubClient->publish(topic, hpctl_buf, 1, true);
   }
+  n = snprintf(hpctl_buf, sizeof(hpctl_buf),
+    "{\"name\":\"Check for firmware update\",\"command_topic\":\"%s/hpctl/%s/check\",\"payload_press\":\"check\","
+    "\"icon\":\"mdi:update\",\"entity_category\":\"diagnostic\"}",
+    MQTTTopicPrefix, hpctl_macs);
+  if (hpctl_append_common(n, "button", "firmware_check")) {
+    snprintf(topic, sizeof(topic), "homeassistant/button/hp_%s/firmware_check/config", hpctl_macs);
+    MQTTPubSubClient->publish(topic, hpctl_buf, 1, true);
+  }
   hpctl_publish_update_state(false);
+}
+
+// Our commands arrive on <prefix>/hpctl/<mac>/install|check (BSB-LAN subscribes to <prefix>/#);
+// everything else goes to BSB-LAN's own handler.
+static void hpctl_mqtt_callback(char *topic, uint8_t *payload, size_t len) {
+  char ours[96];
+  int n = snprintf(ours, sizeof(ours), "%s/hpctl/%s/", MQTTTopicPrefix, hpctl_macs);
+  if (hpctl_macs[0] && !strncmp(topic, ours, n)) {
+    if (!strcmp(topic + n, "install")) hpctl_upd_request = 2;
+    else if (!strcmp(topic + n, "check") && hpctl_upd_request == 0) hpctl_upd_request = 1;
+    return;
+  }
+  mqtt_callback(topic, payload, (unsigned int)len);
 }
 
 static void hpctl_loop() {
@@ -149,7 +171,11 @@ static void hpctl_loop() {
   hpctl_update_loop();   // runs without MQTT too
   if (!(LoggingMode & CF_LOGMODE_MQTT) || MQTTPubSubClient == nullptr) return;
   if (!MQTTPubSubClient->connected()) { hpctl_was_connected = false; return; }
-  if (!hpctl_was_connected) { hpctl_was_connected = true; hpctl_announced = false; }
+  if (!hpctl_was_connected) {   // (re)connected: BSB-LAN has just set its own callback
+    hpctl_was_connected = true;
+    hpctl_announced = false;
+    MQTTPubSubClient->setCallback(hpctl_mqtt_callback);
+  }
   if (hpctl_nparams == 0) hpctl_collect_params();
   unsigned long now = millis();
   if (!hpctl_polled_once || now - hpctl_last_poll >= HPCTL_POLL_MS) {
