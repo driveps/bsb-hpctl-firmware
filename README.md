@@ -41,6 +41,13 @@ Every referenced parameter is read once a minute, independent of BSB-LAN's
 
 ## New board
 
+**Owners: follow the [setup guide](docs/user-guide.md).**
+
+First-boot defaults (set by `scripts/config_defaults.py`; boards with saved settings keep theirs):
+MQTT on with "only log parameters" and Home Assistant units, broker `homeassistant.local:1883`
+with empty login, the 40-parameter log list every 60 s, write access 1 (Standard).
+
+
 1. Flash `hpctl.factory.bin` from the latest release over USB, e.g. with
    `esptool.py write_flash 0x0 hpctl.factory.bin`.
 2. Power it on the BSB adapter. Without WiFi it opens the access point

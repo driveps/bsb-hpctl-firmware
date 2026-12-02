@@ -21,6 +21,7 @@ cp -r vendor/BSB-LAN/BSB_LAN "$SK"
 cp defs/BSB_LAN_custom_defs.h src/*.h "$SK/"
 cp "$SK/BSB_LAN_config.h.default" "$SK/BSB_LAN_config.h"
 printf '#define HPCTL_FW_VERSION "%s"\n' "$VERSION" > "$SK/hpctl_version.h"
+python3 scripts/config_defaults.py "$SK"
 
 "$CLI" --config-file "$CLI_CFG" compile --fqbn esp32:esp32:esp32 \
   --board-options PartitionScheme=min_spiffs \
